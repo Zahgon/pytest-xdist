@@ -60,11 +60,7 @@ class Producer:
 
 
 def worker_title(title: str) -> None:
-    try:
-        setproctitle(title)
-    except Exception:
-        # changing the process name is very optional, no errors please
-        pass
+    pass
 
 
 class Marker(enum.Enum):
@@ -90,12 +86,10 @@ class TestQueue:
             self._has_items_event.wait()
 
     def put(self, item: Item) -> None:
-        with self.lock() as locked_items:
-            locked_items.append(item)
+        pass
 
     def replace(self, iterable: Iterable[Item]) -> None:
-        with self.lock():
-            self._items = collections.deque(iterable)
+        pass
 
     @contextlib.contextmanager
     def lock(self) -> Generator[collections.deque[Item]]:
@@ -122,56 +116,28 @@ class WorkerInteractor:
         config.pluginmanager.register(self)
 
     def sendevent(self, name: str, **kwargs: object) -> None:
-        self.log("sending", name, kwargs)
-        self.channel.send((name, kwargs))
+        pass
 
     @pytest.hookimpl
     def pytest_internalerror(self, excrepr: object) -> None:
-        formatted_error = str(excrepr)
-        for line in formatted_error.split("\n"):
-            self.log("IERROR>", line)
-        interactor.sendevent("internal_error", formatted_error=formatted_error)
+        pass
 
     @pytest.hookimpl
     def pytest_sessionstart(self, session: pytest.Session) -> None:
-        self.session = session
-        workerinfo = getinfodict()
-        self.sendevent("workerready", workerinfo=workerinfo)
+        pass
 
     @pytest.hookimpl(hookwrapper=True)
     def pytest_sessionfinish(self, exitstatus: int) -> Generator[None, object, None]:
-        workeroutput: dict[str, Any] = self.config.workeroutput  # type: ignore[attr-defined]
-        # in pytest 5.0+, exitstatus is an IntEnum object
-        workeroutput["exitstatus"] = int(exitstatus)
-        workeroutput["shouldfail"] = self.session.shouldfail
-        workeroutput["shouldstop"] = self.session.shouldstop
-        yield
-        self.sendevent("workerfinished", workeroutput=workeroutput)
+        pass
 
     @pytest.hookimpl
     def pytest_collection(self) -> None:
-        self.sendevent("collectionstart")
+        pass
 
     def handle_command(
         self, command: tuple[str, dict[str, Any]] | Literal[Marker.SHUTDOWN]
     ) -> None:
-        if command is Marker.SHUTDOWN:
-            self.torun.put(Marker.SHUTDOWN)
-            return
-
-        name, kwargs = command
-
-        self.log("received command", name, kwargs)
-        if name == "runtests":
-            for i in kwargs["indices"]:
-                self.torun.put(i)
-        elif name == "runtests_all":
-            for i in range(len(self.session.items)):
-                self.torun.put(i)
-        elif name == "shutdown":
-            self.torun.put(Marker.SHUTDOWN)
-        elif name == "steal":
-            self.steal(kwargs["indices"])
+        pass
 
     def steal(self, indices: Sequence[int]) -> None:
         """
@@ -182,56 +148,14 @@ class WorkerInteractor:
 
         :param indices: indices of the tests to remove.
         """
-        requested_set = set(indices)
-
-        with self.torun.lock() as locked_queue:
-            stolen = list(item for item in locked_queue if item in requested_set)
-
-            # Stealing only if all requested tests are still pending
-            if len(stolen) == len(requested_set):
-                self.torun.replace(
-                    item for item in locked_queue if item not in requested_set
-                )
-            else:
-                stolen = []
-
-        self.sendevent("unscheduled", indices=stolen)
+        pass
 
     @pytest.hookimpl
     def pytest_runtestloop(self, session: pytest.Session) -> bool:
-        self.log("entering main loop")
-        self.channel.setcallback(self.handle_command, endmarker=Marker.SHUTDOWN)
-        self.nextitem_index = self.torun.get()
-        while self.nextitem_index is not Marker.SHUTDOWN:
-            self.run_one_test()
-            if session.shouldfail or session.shouldstop:
-                break
-        return True
+        pass
 
     def run_one_test(self) -> None:
-        assert isinstance(self.nextitem_index, int)
-        self.item_index = self.nextitem_index
-        self.nextitem_index = self.torun.get()
-
-        items = self.session.items
-        item = items[self.item_index]
-        if self.nextitem_index is Marker.SHUTDOWN:
-            nextitem = None
-        else:
-            assert self.nextitem_index is not None
-            nextitem = items[self.nextitem_index]
-
-        worker_title("[pytest-xdist running] %s" % item.nodeid)
-
-        start = time.perf_counter()
-        self.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
-        duration = time.perf_counter() - start
-
-        worker_title("[pytest-xdist idle]")
-
-        self.sendevent(
-            "runtest_protocol_complete", item_index=self.item_index, duration=duration
-        )
+        pass
 
     def pytest_collection_modifyitems(
         self,
@@ -239,27 +163,11 @@ class WorkerInteractor:
         items: list[pytest.Item],
     ) -> None:
         # add the group name to nodeid as suffix if --dist=loadgroup
-        if config.getvalue("loadgroup"):
-            for item in items:
-                gnames: set[str] = set()
-                for mark in item.iter_markers("xdist_group"):
-                    name = (
-                        mark.args[0]
-                        if len(mark.args) > 0
-                        else mark.kwargs.get("name", "default")
-                    )
-                    gnames.add(str(name))
-                if not gnames:
-                    continue
-                item._nodeid = f"{item.nodeid}@{'_'.join(sorted(gnames))}"
+        pass
 
     @pytest.hookimpl
     def pytest_collection_finish(self, session: pytest.Session) -> None:
-        self.sendevent(
-            "collectionfinish",
-            topdir=str(self.config.rootpath),
-            ids=[item.nodeid for item in session.items],
-        )
+        pass
 
     @pytest.hookimpl
     def pytest_runtest_logstart(
@@ -267,7 +175,7 @@ class WorkerInteractor:
         nodeid: str,
         location: tuple[str, int | None, str],
     ) -> None:
-        self.sendevent("logstart", nodeid=nodeid, location=location)
+        pass
 
     @pytest.hookimpl
     def pytest_runtest_logfinish(
@@ -275,27 +183,16 @@ class WorkerInteractor:
         nodeid: str,
         location: tuple[str, int | None, str],
     ) -> None:
-        self.sendevent("logfinish", nodeid=nodeid, location=location)
+        pass
 
     @pytest.hookimpl
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        data = self.config.hook.pytest_report_to_serializable(
-            config=self.config, report=report
-        )
-        data["item_index"] = self.item_index
-        data["worker_id"] = self.workerid
-        data["testrun_uid"] = self.testrunuid
-        assert self.session.items[self.item_index].nodeid == report.nodeid
-        self.sendevent("testreport", data=data)
+        pass
 
     @pytest.hookimpl
     def pytest_collectreport(self, report: pytest.CollectReport) -> None:
         # send only reports that have not passed to controller as optimization (#330)
-        if not report.passed:
-            data = self.config.hook.pytest_report_to_serializable(
-                config=self.config, report=report
-            )
-            self.sendevent("collectreport", data=data)
+        pass
 
     @pytest.hookimpl
     def pytest_warning_recorded(
@@ -305,13 +202,7 @@ class WorkerInteractor:
         nodeid: str,
         location: tuple[str, int, str] | None,
     ) -> None:
-        self.sendevent(
-            "warning_recorded",
-            warning_message_data=serialize_warning_message(warning_message),
-            when=when,
-            nodeid=nodeid,
-            location=location,
-        )
+        pass
 
 
 def serialize_warning_message(
@@ -377,16 +268,7 @@ class WorkerInfo(TypedDict):
 
 
 def getinfodict() -> WorkerInfo:
-    import platform
-
-    return dict(
-        version=sys.version,
-        version_info=tuple(sys.version_info),  # type: ignore[typeddict-item]
-        sysplatform=sys.platform,
-        platform=platform.platform(),
-        executable=sys.executable,
-        cwd=os.getcwd(),
-    )
+    pass
 
 
 def setup_config(config: pytest.Config, basetemp: str | None) -> None:

@@ -25,16 +25,7 @@ from xdist._path import visit_path
 
 @pytest.hookimpl
 def pytest_addoption(parser: pytest.Parser) -> None:
-    group = parser.getgroup("xdist", "distributed and subprocess testing")
-    group._addoption(
-        "-f",
-        "--looponfail",
-        action="store_true",
-        dest="looponfail",
-        default=False,
-        help="Run tests in subprocess: wait for files to be modified, then "
-        "re-run failing test set until all pass.",
-    )
+    pass
 
 
 @pytest.hookimpl
@@ -162,30 +153,7 @@ def init_worker_session(
     args: list[str],
     option_dict: dict[str, "Any"],  # noqa: UP037
 ) -> None:
-    import os
-    import sys
-
-    outchannel = channel.gateway.newchannel()
-    sys.stdout = sys.stderr = outchannel.makefile("w")
-    channel.send(outchannel)
-    # prune sys.path to not contain relative paths
-    newpaths = []
-    for p in sys.path:
-        if p:
-            # Ignore path placeholders created for editable installs
-            if not os.path.isabs(p) and not p.endswith(".__path_hook__"):
-                p = os.path.abspath(p)
-            newpaths.append(p)
-    sys.path[:] = newpaths
-
-    # fullwidth, hasmarkup = channel.receive()
-    from pytest import Config
-
-    config = Config.fromdictargs(option_dict, list(args))
-    config.args = args
-    from xdist.looponfail import WorkerFailSession
-
-    WorkerFailSession(config, channel).main()
+    pass
 
 
 class WorkerFailSession:
@@ -199,52 +167,22 @@ class WorkerFailSession:
         config.option.usepdb = False
 
     def DEBUG(self, *args: object) -> None:
-        if self.config.option.debug:
-            print(" ".join(map(str, args)))
+        pass
 
     @pytest.hookimpl
     def pytest_collection(self, session: pytest.Session) -> bool:
-        self.session = session
-        self.trails = self.current_command
-        hook = self.session.ihook
-        try:
-            items = session.perform_collect(self.trails or None)
-        except pytest.UsageError:
-            items = session.perform_collect(None)
-        hook.pytest_collection_modifyitems(
-            session=session, config=session.config, items=items
-        )
-        hook.pytest_collection_finish(session=session)
-        return True
+        pass
 
     @pytest.hookimpl
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        if report.failed:
-            self.recorded_failures.append(report)
+        pass
 
     @pytest.hookimpl
     def pytest_collectreport(self, report: pytest.CollectReport) -> None:
-        if report.failed:
-            self.recorded_failures.append(report)
-            self.collection_failed = True
+        pass
 
     def main(self) -> None:
-        self.DEBUG("WORKER: received configuration, waiting for command trails")
-        try:
-            command = self.channel.receive()
-        except KeyboardInterrupt:
-            return  # in the worker we can't do much about this
-        self.DEBUG("received", command)
-        self.current_command = command
-        self.config.hook.pytest_cmdline_main(config=self.config)
-        trails, failreports = [], []
-        for rep in self.recorded_failures:
-            trails.append(rep.nodeid)
-            loc = rep.longrepr
-            loc = str(getattr(loc, "reprcrash", loc))
-            failreports.append(loc)
-        result = (trails, failreports, self.collection_failed)
-        self.channel.send(result)
+        pass
 
 
 class StatRecorder:
@@ -254,10 +192,10 @@ class StatRecorder:
         self.check()  # snapshot state
 
     def fil(self, p: Path) -> bool:
-        return p.is_file() and not p.name.startswith(".") and p.suffix != ".pyc"
+        pass
 
     def rec(self, p: Path) -> bool:
-        return not p.name.startswith(".") and p.exists()
+        pass
 
     def waitonchange(self, checkinterval: float = 1.0) -> None:
         while 1:

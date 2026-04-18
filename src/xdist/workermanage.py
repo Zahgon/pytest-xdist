@@ -84,37 +84,23 @@ class NodeManager:
 
     def rsync_roots(self, gateway: execnet.Gateway) -> None:
         """Rsync the set of roots to the node's gateway cwd."""
-        if self.roots:
-            for root in self.roots:
-                self.rsync(gateway, root, **self.rsyncoptions)
+        pass
 
     def setup_nodes(
         self,
         putevent: Callable[[tuple[str, dict[str, Any]]], None],
     ) -> list[WorkerController]:
-        self.config.hook.pytest_xdist_setupnodes(config=self.config, specs=self.specs)
-        self.trace("setting up nodes")
-        return [self.setup_node(spec, putevent) for spec in self.specs]
+        pass
 
     def setup_node(
         self,
         spec: execnet.XSpec,
         putevent: Callable[[tuple[str, dict[str, Any]]], None],
     ) -> WorkerController:
-        if getattr(spec, "execmodel", None) != "main_thread_only":
-            spec = execnet.XSpec(f"execmodel=main_thread_only//{spec}")
-        gw = self.group.makegateway(spec)
-        self.config.hook.pytest_xdist_newgateway(gateway=gw)
-        self.rsync_roots(gw)
-        node = WorkerController(self, gw, self.config, putevent)
-        # Keep the node alive.
-        gw.node = node  # type: ignore[attr-defined]
-        node.setup()
-        self.trace("started node %r" % node)
-        return node
+        pass
 
     def teardown_nodes(self) -> None:
-        self.group.terminate(self.EXIT_TIMEOUT)
+        pass
 
     def _gettxspecs(self) -> list[execnet.XSpec]:
         return [execnet.XSpec(x) for x in parse_tx_spec_config(self.config)]
@@ -133,11 +119,7 @@ class NodeManager:
 
         def get_dir(p: str) -> str:
             """Return the directory path if p is a package or the path to the .py file otherwise."""
-            stripped = p.rstrip("co")
-            if os.path.basename(stripped) == "__init__.py":
-                return os.path.dirname(p)
-            else:
-                return stripped
+            pass
 
         pytestpath = get_dir(pytest.__file__)
         pytestdir = get_dir(_pytest.__file__)
@@ -178,33 +160,7 @@ class NodeManager:
         ignores: Sequence[str] | None = None,
     ) -> None:
         """Perform rsync to remote hosts for node."""
-        # XXX This changes the calling behaviour of
-        #     pytest_xdist_rsyncstart and pytest_xdist_rsyncfinish to
-        #     be called once per rsync target.
-        rsync = HostRSync(source, verbose=verbose > 0, ignores=ignores)
-        spec = gateway.spec
-        if spec.popen and not spec.chdir:
-            # XXX This assumes that sources are python-packages
-            #     and that adding the basedir does not hurt.
-            gateway.remote_exec(
-                """
-                import sys ; sys.path.insert(0, %r)
-            """
-                % os.path.dirname(str(source))
-            ).waitclose()
-            return
-        if (spec, source) in self._rsynced_specs:
-            return
-
-        def finished() -> None:
-            if notify:
-                notify("rsyncrootready", spec, source)
-
-        rsync.add_target_host(gateway, finished=finished)
-        self._rsynced_specs.add((spec, source))
-        self.config.hook.pytest_xdist_rsyncstart(source=source, gateways=[gateway])
-        rsync.send()
-        self.config.hook.pytest_xdist_rsyncfinish(source=source, gateways=[gateway])
+        pass
 
 
 class HostRSync(execnet.RSync):
@@ -225,30 +181,21 @@ class HostRSync(execnet.RSync):
         super().__init__(sourcedir=Path(sourcedir), verbose=verbose)
 
     def filter(self, path: PathLike) -> bool:
-        path = Path(path)
-        for cre in self._ignores:
-            if cre.match(path.name) or cre.match(str(path)):
-                return False
-        else:
-            return True
+        pass
 
     def add_target_host(
         self,
         gateway: execnet.Gateway,
         finished: Callable[[], None] | None = None,
     ) -> None:
-        remotepath = os.path.basename(self._sourcedir)
-        super().add_target(gateway, remotepath, finishedcallback=finished, delete=True)
+        pass
 
     def _report_send_file(
         self,
         gateway: execnet.Gateway,  # type: ignore[override]
         modified_rel_path: str,
     ) -> None:
-        if self._verbose > 0:
-            path = os.path.basename(self._sourcedir) + "/" + modified_rel_path
-            remotepath = gateway.spec.chdir
-            print(f"{gateway.spec}:{remotepath} <= {path}")
+        pass
 
 
 def make_reltoroot(roots: Sequence[Path], args: list[str]) -> list[str]:
@@ -320,7 +267,7 @@ class WorkerController:
 
     @property
     def shutting_down(self) -> bool:
-        return self._down or self._shutdown_sent
+        pass
 
     def setup(self) -> None:
         self.log("setting up worker session")
@@ -364,13 +311,13 @@ class WorkerController:
             # del self.gateway
 
     def send_runtest_some(self, indices: Sequence[int]) -> None:
-        self.sendcommand("runtests", indices=indices)
+        pass
 
     def send_runtest_all(self) -> None:
-        self.sendcommand("runtests_all")
+        pass
 
     def send_steal(self, indices: Sequence[int]) -> None:
-        self.sendcommand("steal", indices=indices)
+        pass
 
     def shutdown(self) -> None:
         if not self._down:
@@ -386,8 +333,7 @@ class WorkerController:
         self.channel.send((name, kwargs))
 
     def notify_inproc(self, eventname: str, **kwargs: object) -> None:
-        self.log(f"queuing {eventname}(**{kwargs})")
-        self.putevent((eventname, kwargs))
+        pass
 
     def process_from_remote(
         self, eventcall: tuple[str, dict[str, Any]] | Literal[Marker.END]
@@ -399,72 +345,7 @@ class WorkerController:
         thread of execnet gateways - we need to
         avoid raising exceptions or doing heavy work.
         """
-        try:
-            if eventcall is Marker.END:
-                err: object | None = self.channel._getremoteerror()  # type: ignore[no-untyped-call]
-                if not self._down:
-                    if not err or isinstance(err, EOFError):
-                        err = "Not properly terminated"  # lost connection?
-                    self.notify_inproc("errordown", node=self, error=err)
-                    self._down = True
-                return
-            eventname, kwargs = eventcall
-            if eventname in ("collectionstart",):
-                self.log(f"ignoring {eventname}({kwargs})")
-            elif eventname == "workerready":
-                self.notify_inproc(eventname, node=self, **kwargs)
-            elif eventname == "internal_error":
-                self.notify_inproc(eventname, node=self, **kwargs)
-            elif eventname == "workerfinished":
-                self._down = True
-                self.workeroutput = kwargs["workeroutput"]
-                self.notify_inproc("workerfinished", node=self)
-            elif eventname in ("logstart", "logfinish"):
-                self.notify_inproc(eventname, node=self, **kwargs)
-            elif eventname in ("testreport", "collectreport", "teardownreport"):
-                item_index = kwargs.pop("item_index", None)
-                rep = self.config.hook.pytest_report_from_serializable(
-                    config=self.config, data=kwargs["data"]
-                )
-                if item_index is not None:
-                    rep.item_index = item_index
-                self.notify_inproc(eventname, node=self, rep=rep)
-            elif eventname == "collectionfinish":
-                self.notify_inproc(eventname, node=self, ids=kwargs["ids"])
-            elif eventname == "runtest_protocol_complete":
-                self.notify_inproc(eventname, node=self, **kwargs)
-            elif eventname == "unscheduled":
-                self.notify_inproc(eventname, node=self, **kwargs)
-            elif eventname == "logwarning":
-                self.notify_inproc(
-                    eventname,
-                    message=kwargs["message"],
-                    code=kwargs["code"],
-                    nodeid=kwargs["nodeid"],
-                    fslocation=kwargs["nodeid"],
-                )
-            elif eventname == "warning_recorded":
-                warning_message = unserialize_warning_message(
-                    kwargs["warning_message_data"]
-                )
-                self.notify_inproc(
-                    eventname,
-                    warning_message=warning_message,
-                    when=kwargs["when"],
-                    nodeid=kwargs["nodeid"],
-                    location=kwargs["location"],
-                )
-            else:
-                raise ValueError(f"unknown event: {eventname}")
-        except KeyboardInterrupt:
-            # should not land in receiver-thread
-            raise
-        except BaseException:
-            excinfo = pytest.ExceptionInfo.from_current()
-            print("!" * 20, excinfo)
-            self.config.notify_exception(excinfo)
-            self.shutdown()
-            self.notify_inproc("errordown", node=self, error=excinfo)
+        pass
 
 
 def unserialize_warning_message(data: dict[str, Any]) -> warnings.WarningMessage:

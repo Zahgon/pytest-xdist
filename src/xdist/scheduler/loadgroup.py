@@ -52,8 +52,4 @@ class LoadGroupScheduling(LoadScopeScheduling):
             gname
             gname
         """
-        if nodeid.rfind("@") > nodeid.rfind("]"):
-            # check the index of ']' to avoid the case: parametrize mark value has '@'
-            return nodeid.split("@")[-1]
-        else:
-            return nodeid
+        pass

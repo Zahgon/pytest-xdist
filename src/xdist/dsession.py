@@ -73,11 +73,10 @@ class DSession:
         This means all nodes have executed all test items.  This is
         used by pytest_runtestloop to break out of its loop.
         """
-        return bool(self.shuttingdown and not self._active_nodes)
+        pass
 
     def report_line(self, line: str) -> None:
-        if self.terminal and self.config.option.verbose >= 0:
-            self.terminal.write_line(line)
+        pass
 
     @pytest.hookimpl(trylast=True)
     def pytest_sessionstart(self, session: pytest.Session) -> None:
@@ -86,23 +85,17 @@ class DSession:
         The nodes are setup to put their events onto self.queue.  As
         soon as nodes start they will emit the worker_workerready event.
         """
-        self.nodemanager = NodeManager(self.config)
-        nodes = self.nodemanager.setup_nodes(putevent=self.queue.put)
-        self._active_nodes.update(nodes)
-        self._session = session
+        pass
 
     @pytest.hookimpl
     def pytest_sessionfinish(self) -> None:
         """Shutdown all nodes."""
-        nm = getattr(self, "nodemanager", None)  # if not fully initialized
-        if nm is not None:
-            nm.teardown_nodes()
-        self._session = None
+        pass
 
     @pytest.hookimpl
     def pytest_collection(self) -> bool:
         # prohibit collection of test items in controller process
-        return True
+        pass
 
     @pytest.hookimpl(trylast=True)
     def pytest_xdist_make_scheduler(
@@ -110,38 +103,11 @@ class DSession:
         config: pytest.Config,
         log: Producer,
     ) -> Scheduling | None:
-        dist = config.getvalue("dist")
-        if dist == "each":
-            return EachScheduling(config, log)
-        if dist == "load":
-            return LoadScheduling(config, log)
-        if dist == "loadscope":
-            return LoadScopeScheduling(config, log)
-        if dist == "loadfile":
-            return LoadFileScheduling(config, log)
-        if dist == "loadgroup":
-            return LoadGroupScheduling(config, log)
-        if dist == "worksteal":
-            return WorkStealingScheduling(config, log)
-        return None
+        pass
 
     @pytest.hookimpl
     def pytest_runtestloop(self) -> bool:
-        self.sched = self.config.hook.pytest_xdist_make_scheduler(
-            config=self.config, log=self.log
-        )
-        assert self.sched is not None
-
-        self.shouldstop = False
-        pending_exception = None
-        while not self.session_finished:
-            self.loop_once()
-            if self.shouldstop:
-                self.triggershutdown()
-                pending_exception = Interrupted(str(self.shouldstop))
-        if pending_exception:
-            raise pending_exception
-        return True
+        pass
 
     def loop_once(self) -> None:
         """Process one callback from one of the workers."""
@@ -179,16 +145,7 @@ class DSession:
         This adds the node to the scheduler, nodes continue with
         collection without any further input.
         """
-        node.workerinfo = workerinfo
-        node.workerinfo["id"] = node.gateway.id
-        node.workerinfo["spec"] = node.gateway.spec
-
-        self.config.hook.pytest_testnodeready(node=node)
-        if self.shuttingdown:
-            node.shutdown()
-        else:
-            assert self.sched is not None
-            self.sched.add_node(node)
+        pass
 
     def worker_workerfinished(self, node: WorkerController) -> None:
         """Emitted when node executes its pytest_sessionfinish hook.
@@ -198,24 +155,7 @@ class DSession:
         The node might not be in the scheduler if it had not emitted
         workerready before shutdown was triggered.
         """
-        self.config.hook.pytest_testnodedown(node=node, error=None)
-        if node.workeroutput["exitstatus"] == 2:  # keyboard-interrupt
-            self.shouldstop = f"{node} received keyboard-interrupt"
-            self.worker_errordown(node, "keyboard-interrupt")
-            return
-        shouldfail = node.workeroutput["shouldfail"]
-        shouldstop = node.workeroutput["shouldstop"]
-        for shouldx in [shouldfail, shouldstop]:
-            if shouldx:
-                if not self.shouldstop:
-                    self.shouldstop = shouldx
-                break
-        else:
-            assert self.sched is not None
-            if node in self.sched.nodes:
-                crashitem = self.sched.remove_node(node)
-                assert not crashitem, (crashitem, node)
-        self._active_nodes.remove(node)
+        pass
 
     def worker_internal_error(
         self, node: WorkerController, formatted_error: str
@@ -227,49 +167,15 @@ class DSession:
         be serialized, so we go with a poor man's solution of raising an exception
         here ourselves using the formatted message.
         """
-        self._active_nodes.remove(node)
-        try:
-            assert False, formatted_error
-        except AssertionError:
-            excinfo = pytest.ExceptionInfo.from_current()
-            excrepr = excinfo.getrepr()
-            self.config.hook.pytest_internalerror(excrepr=excrepr, excinfo=excinfo)
+        pass
 
     def worker_errordown(self, node: WorkerController, error: object | None) -> None:
         """Emitted by the WorkerController when a node dies."""
-        self.config.hook.pytest_testnodedown(node=node, error=error)
-        assert self.sched is not None
-        try:
-            crashitem = self.sched.remove_node(node)
-        except KeyError:
-            pass
-        else:
-            if crashitem:
-                self.handle_crashitem(crashitem, node)
-
-        self._failed_nodes_count += 1
-        maximum_reached = (
-            self._max_worker_restart is not None
-            and self._failed_nodes_count > self._max_worker_restart
-        )
-        if maximum_reached:
-            if self._max_worker_restart == 0:
-                msg = f"worker {node.gateway.id} crashed and worker restarting disabled"
-            else:
-                msg = f"maximum crashed workers reached: {self._max_worker_restart}"
-            self._summary_report = msg
-            self.report_line("\n" + msg)
-            self.triggershutdown()
-        else:
-            self.report_line("\nreplacing crashed worker %s" % node.gateway.id)
-            self.shuttingdown = False
-            self._clone_node(node)
-        self._active_nodes.remove(node)
+        pass
 
     @pytest.hookimpl
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
-        if self.config.option.verbose >= 0 and self._summary_report:
-            terminalreporter.write_sep("=", f"xdist: {self._summary_report}")
+        pass
 
     def worker_collectionfinish(
         self, node: WorkerController, ids: Sequence[str]
@@ -282,28 +188,7 @@ class DSession:
         scheduler to schedule the collected items.  When initiating
         scheduling the first time it logs which scheduler is in use.
         """
-        if self.shuttingdown:
-            return
-        self.config.hook.pytest_xdist_node_collection_finished(node=node, ids=ids)
-        # tell session which items were effectively collected otherwise
-        # the controller node will finish the session with EXIT_NOTESTSCOLLECTED
-        assert self._session is not None
-        self._session.testscollected = len(ids)
-        assert self.sched is not None
-        self.sched.add_node_collection(node, ids)
-        if self.terminal:
-            self.trdist.setstatus(
-                node.gateway.spec, WorkerStatus.CollectionDone, tests_collected=len(ids)
-            )
-        if self.sched.collection_is_completed:
-            if self.terminal and not self.sched.has_pending:
-                self.trdist.ensure_show_status()
-                self.terminal.write_line("")
-                if self.config.option.verbose > 0:
-                    self.terminal.write_line(
-                        f"scheduling tests via {self.sched.__class__.__name__}"
-                    )
-            self.sched.schedule()
+        pass
 
     def worker_logstart(
         self,
@@ -312,7 +197,7 @@ class DSession:
         location: tuple[str, int | None, str],
     ) -> None:
         """Emitted when a node calls the pytest_runtest_logstart hook."""
-        self.config.hook.pytest_runtest_logstart(nodeid=nodeid, location=location)
+        pass
 
     def worker_logfinish(
         self,
@@ -321,13 +206,11 @@ class DSession:
         location: tuple[str, int | None, str],
     ) -> None:
         """Emitted when a node calls the pytest_runtest_logfinish hook."""
-        self.config.hook.pytest_runtest_logfinish(nodeid=nodeid, location=location)
+        pass
 
     def worker_testreport(self, node: WorkerController, rep: pytest.TestReport) -> None:
         """Emitted when a node calls the pytest_runtest_logreport hook."""
-        rep.node = node  # type: ignore[attr-defined]
-        self.config.hook.pytest_runtest_logreport(report=rep)
-        self._handlefailures(rep)
+        pass
 
     def worker_runtest_protocol_complete(
         self, node: WorkerController, item_index: int, duration: float
@@ -337,8 +220,7 @@ class DSession:
         signalling that a test has completed the runtestprotocol and should be
         removed from the pending list in the scheduler.
         """
-        assert self.sched is not None
-        self.sched.mark_test_complete(node, item_index, duration)
+        pass
 
     def worker_unscheduled(
         self, node: WorkerController, indices: Sequence[int]
@@ -351,8 +233,7 @@ class DSession:
         This should happen only in response to 'steal' command, so schedulers
         not using 'steal' command don't have to implement it.
         """
-        assert self.sched is not None
-        self.sched.remove_pending_tests_from_node(node, indices)
+        pass
 
     def worker_collectreport(
         self,
@@ -364,8 +245,7 @@ class DSession:
         Because we only need the report when there's a failure/skip, as optimization
         we only expect to receive failed/skipped reports from workers (#330).
         """
-        assert not rep.passed
-        self._failed_worker_collectreport(node, rep)
+        pass
 
     def worker_warning_recorded(
         self,
@@ -375,10 +255,7 @@ class DSession:
         location: tuple[str, int, str] | None,
     ) -> None:
         """Emitted when a node calls the pytest_warning_recorded hook."""
-        kwargs = dict(
-            warning_message=warning_message, when=when, nodeid=nodeid, location=location
-        )
-        self.config.hook.pytest_warning_recorded.call_historic(kwargs=kwargs)
+        pass
 
     def _clone_node(self, node: WorkerController) -> WorkerController:
         """Return new node based on an existing one.
@@ -388,13 +265,7 @@ class DSession:
         new node will have been setup so it will start calling the
         "worker_*" hooks and do work soon.
         """
-        spec = node.gateway.spec
-        spec.id = None
-        assert self.nodemanager is not None
-        self.nodemanager.group.allocate_id(spec)
-        clone = self.nodemanager.setup_node(spec, self.queue.put)
-        self._active_nodes.add(clone)
-        return clone
+        pass
 
     def _failed_worker_collectreport(
         self,
@@ -403,23 +274,13 @@ class DSession:
     ) -> None:
         # Check we haven't already seen this report (from
         # another worker).
-        if rep.longrepr not in self._failed_collection_errors:
-            self._failed_collection_errors[rep.longrepr] = True
-            self.config.hook.pytest_collectreport(report=rep)
-            self._handlefailures(rep)
+        pass
 
     def _handlefailures(
         self,
         rep: pytest.CollectReport | pytest.TestReport,
     ) -> None:
-        if rep.failed:
-            self.countfailures += 1
-            if (
-                self.maxfail
-                and self.countfailures >= self.maxfail
-                and not self.shouldstop
-            ):
-                self.shouldstop = f"stopping after {self.countfailures} failures"
+        pass
 
     def triggershutdown(self) -> None:
         if not self.shuttingdown:
@@ -432,24 +293,7 @@ class DSession:
     def handle_crashitem(self, nodeid: str, worker: WorkerController) -> None:
         # XXX get more reporting info by recording pytest_runtest_logstart?
         # XXX count no of failures and retry N times
-        fspath = nodeid.split("::")[0]
-        msg = f"worker {worker.gateway.id!r} crashed while running {nodeid!r}"
-        rep = pytest.TestReport(
-            nodeid=nodeid,
-            location=(fspath, None, fspath),
-            keywords={},
-            outcome="failed",
-            longrepr=msg,
-            when="???",  # type: ignore[arg-type]
-        )
-        rep.node = worker  # type: ignore[attr-defined]
-
-        self.config.hook.pytest_handlecrashitem(
-            crashitem=nodeid,
-            report=rep,
-            sched=self.sched,
-        )
-        self.config.hook.pytest_runtest_logreport(report=rep)
+        pass
 
 
 class WorkerStatus(Enum):
@@ -477,11 +321,10 @@ class TerminalDistReporter:
         self._isatty = getattr(self.tr, "isatty", self.tr.hasmarkup)
 
     def write_line(self, msg: str) -> None:
-        self.tr.write_line(msg)
+        pass
 
     def ensure_show_status(self) -> None:
-        if not self._isatty:
-            self.write_line(self.getstatus())
+        pass
 
     def setstatus(
         self,
@@ -491,65 +334,29 @@ class TerminalDistReporter:
         tests_collected: int,
         show: bool = True,
     ) -> None:
-        self._status[spec.id] = (status, tests_collected)
-        if show and self._isatty:
-            self.rewrite(self.getstatus())
+        pass
 
     def getstatus(self) -> str:
-        if self.config.option.verbose >= 0:
-            line = get_workers_status_line(list(self._status.values()))
-            if line:
-                return line
-
-        return "bringing up nodes..."
+        pass
 
     def rewrite(self, line: str, newline: bool = False) -> None:
-        pline = line + " " * max(self._lastlen - len(line), 0)
-        if newline:
-            self._lastlen = 0
-            pline += "\n"
-        else:
-            self._lastlen = len(line)
-        self.tr.rewrite(pline, bold=True)
+        pass
 
     @pytest.hookimpl
     def pytest_xdist_setupnodes(self, specs: Sequence[execnet.XSpec]) -> None:
-        self._specs = specs
-        for spec in specs:
-            self.setstatus(spec, WorkerStatus.Created, tests_collected=0, show=False)
-        self.setstatus(spec, WorkerStatus.Created, tests_collected=0, show=True)
-        self.ensure_show_status()
+        pass
 
     @pytest.hookimpl
     def pytest_xdist_newgateway(self, gateway: execnet.Gateway) -> None:
-        if self.config.option.verbose > 0:
-            rinfo = gateway._rinfo()
-            different_interpreter = rinfo.executable != sys.executable
-            if different_interpreter:
-                version = "{}.{}.{}".format(*rinfo.version_info[:3])
-                self.rewrite(
-                    f"[{gateway.id}] {rinfo.platform} Python {version} cwd: {rinfo.cwd}",
-                    newline=True,
-                )
-        self.setstatus(gateway.spec, WorkerStatus.Initialized, tests_collected=0)
+        pass
 
     @pytest.hookimpl
     def pytest_testnodeready(self, node: WorkerController) -> None:
-        if self.config.option.verbose > 0:
-            d = node.workerinfo
-            different_interpreter = d.get("executable") != sys.executable
-            if different_interpreter:
-                version = d["version"].replace("\n", " -- ")
-                self.rewrite(f"[{d['id']}] Python {version}", newline=True)
-        self.setstatus(
-            node.gateway.spec, WorkerStatus.ReadyForCollection, tests_collected=0
-        )
+        pass
 
     @pytest.hookimpl
     def pytest_testnodedown(self, node: WorkerController, error: object) -> None:
-        if not error:
-            return
-        self.write_line(f"[{node.gateway.id}] node down: {error}")
+        pass
 
 
 def get_default_max_worker_restart(config: pytest.Config) -> int | None:

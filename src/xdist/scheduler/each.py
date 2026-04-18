@@ -40,18 +40,11 @@ class EachScheduling:
     @property
     def nodes(self) -> list[WorkerController]:
         """A list of all nodes in the scheduler."""
-        return list(self.node2pending.keys())
+        pass
 
     @property
     def tests_finished(self) -> bool:
-        if not self.collection_is_completed:
-            return False
-        if self._removed2pending:
-            return False
-        for pending in self.node2pending.values():
-            if len(pending) >= 2:
-                return False
-        return True
+        pass
 
     @property
     def has_pending(self) -> bool:
@@ -61,14 +54,10 @@ class EachScheduling:
         still processing test items, so this can be thought of as
         "the scheduler is active".
         """
-        for pending in self.node2pending.values():
-            if pending:
-                return True
-        return False
+        pass
 
     def add_node(self, node: WorkerController) -> None:
-        assert node not in self.node2pending
-        self.node2pending[node] = []
+        pass
 
     def add_node_collection(
         self, node: WorkerController, collection: Sequence[str]
@@ -83,33 +72,12 @@ class EachScheduling:
         here.  In either case ``.schedule()`` will instruct the
         node to start running the required tests.
         """
-        assert node in self.node2pending
-        if not self.collection_is_completed:
-            self.node2collection[node] = list(collection)
-            self.node2pending[node] = []
-            if len(self.node2collection) >= self.numnodes:
-                self.collection_is_completed = True
-        elif self._removed2pending:
-            for deadnode in self._removed2pending:
-                if deadnode.gateway.spec == node.gateway.spec:
-                    dead_collection = self.node2collection[deadnode]
-                    if collection != dead_collection:
-                        msg = report_collection_diff(
-                            dead_collection,
-                            collection,
-                            deadnode.gateway.id,
-                            node.gateway.id,
-                        )
-                        self.log(msg)
-                        return
-                    pending = self._removed2pending.pop(deadnode)
-                    self.node2pending[node] = pending
-                    break
+        pass
 
     def mark_test_complete(
         self, node: WorkerController, item_index: int, duration: float = 0
     ) -> None:
-        self.node2pending[node].remove(item_index)
+        pass
 
     def mark_test_pending(self, item: str) -> None:
         raise NotImplementedError()
@@ -123,13 +91,7 @@ class EachScheduling:
 
     def remove_node(self, node: WorkerController) -> str | None:
         # KeyError if we didn't get an add_node() yet
-        pending = self.node2pending.pop(node)
-        if not pending:
-            return None
-        crashitem = self.node2collection[node][pending.pop(0)]
-        if pending:
-            self._removed2pending[node] = pending
-        return crashitem
+        pass
 
     def schedule(self) -> None:
         """Schedule the test items on the nodes.
@@ -139,14 +101,4 @@ class EachScheduling:
         populated (by ``.add_node_collection()``) then it replaces a
         dead node and we only need to run those tests.
         """
-        assert self.collection_is_completed
-        for node, pending in self.node2pending.items():
-            if node in self._started:
-                continue
-            if not pending:
-                pending[:] = range(len(self.node2collection[node]))
-                node.send_runtest_all()
-                node.shutdown()
-            else:
-                node.send_runtest_some(pending)
-            self._started.append(node)
+        pass

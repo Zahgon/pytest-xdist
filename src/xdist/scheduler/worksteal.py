@@ -80,7 +80,7 @@ class WorkStealingScheduling:
     @property
     def nodes(self) -> list[WorkerController]:
         """A list of all nodes in the scheduler."""
-        return list(self.node2pending.keys())
+        pass
 
     @property
     def collection_is_completed(self) -> bool:
@@ -90,21 +90,12 @@ class WorkStealingScheduling:
         have finished collection.  The required number of initial
         nodes is defined by ``.numnodes``.
         """
-        return len(self.node2collection) >= self.numnodes
+        pass
 
     @property
     def tests_finished(self) -> bool:
         """Return True if all tests have been executed by the nodes."""
-        if not self.collection_is_completed:
-            return False
-        if self.pending:
-            return False
-        if self.steal_requested_from_node is not None:
-            return False
-        for pending in self.node2pending.values():
-            if len(pending) >= MIN_PENDING:
-                return False
-        return True
+        pass
 
     @property
     def has_pending(self) -> bool:
@@ -114,12 +105,7 @@ class WorkStealingScheduling:
         still processing test items, so this can be thought of as
         "the scheduler is active".
         """
-        if self.pending:
-            return True
-        for pending in self.node2pending.values():
-            if pending:
-                return True
-        return False
+        pass
 
     def add_node(self, node: WorkerController) -> None:
         """Add a new node to the scheduler.
@@ -130,8 +116,7 @@ class WorkStealingScheduling:
         Called by the ``DSession.worker_workerready`` hook when it
         successfully bootstraps a new node.
         """
-        assert node not in self.node2pending
-        self.node2pending[node] = []
+        pass
 
     def add_node_collection(
         self, node: WorkerController, collection: Sequence[str]
@@ -141,20 +126,7 @@ class WorkStealingScheduling:
         The collection is stored in the ``.node2collection`` map.
         Called by the ``DSession.worker_collectionfinish`` hook.
         """
-        assert node in self.node2pending
-        if self.collection_is_completed:
-            # A new node has been added later, perhaps an original one died.
-            # .schedule() should have
-            # been called by now
-            assert self.collection
-            if collection != self.collection:
-                other_node = next(iter(self.node2collection.keys()))
-                msg = report_collection_diff(
-                    self.collection, collection, other_node.gateway.id, node.gateway.id
-                )
-                self.log(msg)
-                return
-        self.node2collection[node] = list(collection)
+        pass
 
     def mark_test_complete(
         self, node: WorkerController, item_index: int, duration: float | None = None
@@ -163,16 +135,10 @@ class WorkStealingScheduling:
 
         This is called by the ``DSession.worker_testreport`` hook.
         """
-        self.node2pending[node].remove(item_index)
-        self.check_schedule()
+        pass
 
     def mark_test_pending(self, item: str) -> None:
-        assert self.collection is not None
-        self.pending.insert(
-            0,
-            self.collection.index(item),
-        )
-        self.check_schedule()
+        pass
 
     def remove_pending_tests_from_node(
         self,
@@ -183,71 +149,11 @@ class WorkStealingScheduling:
 
         This is called by ``DSession.worker_unscheduled``.
         """
-        assert node is self.steal_requested_from_node
-        self.steal_requested_from_node = None
-
-        indices_set = set(indices)
-        self.node2pending[node] = [
-            i for i in self.node2pending[node] if i not in indices_set
-        ]
-        self.pending.extend(indices)
-        self.check_schedule()
+        pass
 
     def check_schedule(self) -> None:
         """Reschedule tests/perform load balancing."""
-        nodes_up = [
-            NodePending(node, pending)
-            for node, pending in self.node2pending.items()
-            if not node.shutting_down
-        ]
-
-        def get_idle_nodes() -> list[WorkerController]:
-            return [node for node, pending in nodes_up if len(pending) < MIN_PENDING]
-
-        idle_nodes = get_idle_nodes()
-        if not idle_nodes:
-            return
-
-        if self.pending:
-            # Distribute pending tests evenly among idle nodes
-            for i, node in enumerate(idle_nodes):
-                nodes_remaining = len(idle_nodes) - i
-                num_send = len(self.pending) // nodes_remaining
-                self._send_tests(node, num_send)
-
-            idle_nodes = get_idle_nodes()
-            # No need to steal anything if all nodes have enough work to continue
-            if not idle_nodes:
-                return
-
-        # Only one active stealing request is allowed
-        if self.steal_requested_from_node is not None:
-            return
-
-        # Find the node that has the longest test queue
-        steal_from = max(
-            nodes_up, key=lambda node_pending: len(node_pending.pending), default=None
-        )
-
-        if steal_from is None:
-            num_steal = 0
-        else:
-            # Steal half of the test queue - but keep that node running too.
-            # If the node has 2 or less tests queued, stealing will fail
-            # anyway.
-            max_steal = max(0, len(steal_from.pending) - MIN_PENDING)
-            num_steal = min(len(steal_from.pending) // 2, max_steal)
-
-        if num_steal == 0:
-            # Can't get more work - shutdown idle nodes. This will force them
-            # to run the last test now instead of waiting for more tests.
-            for node in idle_nodes:
-                node.shutdown()
-            return
-
-        assert steal_from is not None
-        steal_from.node.send_steal(steal_from.pending[-num_steal:])
-        self.steal_requested_from_node = steal_from.node
+        pass
 
     def remove_node(self, node: WorkerController) -> str | None:
         """Remove a node from the scheduler.
@@ -261,23 +167,7 @@ class WorkStealingScheduling:
         Return the item which was being executing while the node
         crashed or None if the node has no more pending items.
         """
-        pending = self.node2pending.pop(node)
-
-        # If node was removed without completing its assigned tests - it crashed
-        if pending:
-            assert self.collection is not None
-            crashitem = self.collection[pending.pop(0)]
-        else:
-            crashitem = None
-
-        self.pending.extend(pending)
-
-        # Dead node won't respond to "steal" request
-        if self.steal_requested_from_node is node:
-            self.steal_requested_from_node = None
-
-        self.check_schedule()
-        return crashitem
+        pass
 
     def schedule(self) -> None:
         """Initiate distribution of the test collection.
@@ -290,31 +180,10 @@ class WorkStealingScheduling:
         This is called by the ``DSession.worker_collectionfinish`` hook
         if ``.collection_is_completed`` is True.
         """
-        assert self.collection_is_completed
-
-        # Initial distribution already happened, reschedule on all nodes
-        if self.collection is not None:
-            self.check_schedule()
-            return
-
-        if not self._check_nodes_have_same_collection():
-            self.log("**Different tests collected, aborting run**")
-            return
-
-        # Collections are identical, create the index of pending items.
-        self.collection = next(iter(self.node2collection.values()))
-        self.pending[:] = range(len(self.collection))
-        if not self.collection:
-            return
-
-        self.check_schedule()
+        pass
 
     def _send_tests(self, node: WorkerController, num: int) -> None:
-        tests_per_node = self.pending[:num]
-        if tests_per_node:
-            del self.pending[:num]
-            self.node2pending[node].extend(tests_per_node)
-            node.send_runtest_some(tests_per_node)
+        pass
 
     def _check_nodes_have_same_collection(self) -> bool:
         """Return True if all nodes have collected the same items.
@@ -323,23 +192,4 @@ class WorkStealingScheduling:
         the collection differences and posting collection errors to
         pytest_collectreport hook.
         """
-        node_collection_items = list(self.node2collection.items())
-        first_node, col = node_collection_items[0]
-        same_collection = True
-        for node, collection in node_collection_items[1:]:
-            msg = report_collection_diff(
-                col, collection, first_node.gateway.id, node.gateway.id
-            )
-            if msg:
-                same_collection = False
-                self.log(msg)
-                if self.config is not None:
-                    rep = pytest.CollectReport(
-                        nodeid=node.gateway.id,
-                        outcome="failed",
-                        longrepr=msg,
-                        result=[],
-                    )
-                    self.config.hook.pytest_collectreport(report=rep)
-
-        return same_collection
+        pass
