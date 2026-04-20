@@ -208,52 +208,7 @@ class WorkerInteractor:
 def serialize_warning_message(
     warning_message: warnings.WarningMessage,
 ) -> dict[str, Any]:
-    if isinstance(warning_message.message, Warning):
-        message_module = type(warning_message.message).__module__
-        message_class_name = type(warning_message.message).__name__
-        message_str = str(warning_message.message)
-        # check now if we can serialize the warning arguments (#349)
-        # if not, we will just use the exception message on the controller node
-        try:
-            execnet.dumps(warning_message.message.args)
-        except execnet.DumpError:
-            message_args = None
-        else:
-            message_args = warning_message.message.args
-    else:
-        message_str = warning_message.message
-        message_module = None
-        message_class_name = None
-        message_args = None
-    if warning_message.category:
-        category_module = warning_message.category.__module__
-        category_class_name = warning_message.category.__name__
-    else:
-        category_module = None
-        category_class_name = None
-
-    result = {
-        "message_str": message_str,
-        "message_module": message_module,
-        "message_class_name": message_class_name,
-        "message_args": message_args,
-        "category_module": category_module,
-        "category_class_name": category_class_name,
-    }
-    # access private _WARNING_DETAILS because the attributes vary between Python versions
-    for attr_name in warning_message._WARNING_DETAILS:  # type: ignore[attr-defined]
-        if attr_name in ("message", "category"):
-            continue
-        attr = getattr(warning_message, attr_name)
-        # Check if we can serialize the warning detail, marking `None` otherwise
-        # Note that we need to define the attr (even as `None`) to allow deserializing
-        try:
-            execnet.dumps(attr)
-        except execnet.DumpError:
-            result[attr_name] = repr(attr)
-        else:
-            result[attr_name] = attr
-    return result
+    pass
 
 
 class WorkerInfo(TypedDict):

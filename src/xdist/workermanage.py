@@ -103,51 +103,17 @@ class NodeManager:
         pass
 
     def _gettxspecs(self) -> list[execnet.XSpec]:
-        return [execnet.XSpec(x) for x in parse_tx_spec_config(self.config)]
+        pass
 
     def _getpxspecs(self) -> list[execnet.XSpec]:
-        return [execnet.XSpec(x) for x in self.config.getoption("px")]
+        pass
 
     def _getrsyncdirs(self) -> list[Path]:
-        for spec in self.specs:
-            if not spec.popen or spec.chdir:
-                break
-        else:
-            return []
-        import _pytest
-        import pytest
-
-        def get_dir(p: str) -> str:
-            """Return the directory path if p is a package or the path to the .py file otherwise."""
-            pass
-
-        pytestpath = get_dir(pytest.__file__)
-        pytestdir = get_dir(_pytest.__file__)
-        config = self.config
-        candidates = [pytestpath, pytestdir]
-        candidates += config.option.rsyncdir
-        rsyncroots = config.getini("rsyncdirs")
-        if rsyncroots:
-            candidates.extend(rsyncroots)
-        roots = []
-        for root in candidates:
-            root_path = Path(root).resolve()
-            if not root_path.exists():
-                raise pytest.UsageError(f"rsyncdir doesn't exist: {root!r}")
-            if root_path not in roots:
-                roots.append(root_path)
-        return roots
+        pass
 
     def _getrsyncoptions(self) -> dict[str, Any]:
         """Get options to be passed for rsync."""
-        ignores = list(self.DEFAULT_IGNORES)
-        ignores += [str(path) for path in self.config.option.rsyncignore]
-        ignores += [str(path) for path in self.config.getini("rsyncignore")]
-
-        return {
-            "ignores": ignores,
-            "verbose": getattr(self.config.option, "verbose", 0),
-        }
+        pass
 
     def rsync(
         self,
@@ -349,41 +315,4 @@ class WorkerController:
 
 
 def unserialize_warning_message(data: dict[str, Any]) -> warnings.WarningMessage:
-    import importlib
-
-    if data["message_module"]:
-        mod = importlib.import_module(data["message_module"])
-        cls = getattr(mod, data["message_class_name"])
-        message = None
-        if data["message_args"] is not None:
-            try:
-                message = cls(*data["message_args"])
-            except TypeError:
-                pass
-        if message is None:
-            # could not recreate the original warning instance;
-            # create a generic Warning instance with the original
-            # message at least
-            message_text = "{mod}.{cls}: {msg}".format(
-                mod=data["message_module"],
-                cls=data["message_class_name"],
-                msg=data["message_str"],
-            )
-            message = Warning(message_text)
-    else:
-        message = data["message_str"]
-
-    if data["category_module"]:
-        mod = importlib.import_module(data["category_module"])
-        category = getattr(mod, data["category_class_name"])
-    else:
-        category = None
-
-    kwargs = {"message": message, "category": category}
-    # access private _WARNING_DETAILS because the attributes vary between Python versions
-    for attr_name in warnings.WarningMessage._WARNING_DETAILS:  # type: ignore[attr-defined]
-        if attr_name in ("message", "category"):
-            continue
-        kwargs[attr_name] = data[attr_name]
-
-    return warnings.WarningMessage(**kwargs)
+    pass

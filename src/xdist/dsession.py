@@ -364,15 +364,7 @@ def get_default_max_worker_restart(config: pytest.Config) -> int | None:
 
     Use a reasonable default to avoid workers from restarting endlessly due to crashing collections (#226).
     """
-    result_str: str | None = config.option.maxworkerrestart
-    if result_str is not None:
-        result = int(result_str)
-    elif config.option.numprocesses:
-        # if --max-worker-restart was not provided, use a reasonable default (#226)
-        result = config.option.numprocesses * 4
-    else:
-        result = None
-    return result
+    pass
 
 
 def get_workers_status_line(
@@ -382,27 +374,4 @@ def get_workers_status_line(
     Return the line to display during worker setup/collection based on the
     status of the workers and number of tests collected for each.
     """
-    statuses = [s for s, c in status_and_items]
-    total_workers = len(statuses)
-    workers_noun = "worker" if total_workers == 1 else "workers"
-    if status_and_items and all(s == WorkerStatus.CollectionDone for s in statuses):
-        # All workers collect the same number of items, so we grab
-        # the total number of items from the first worker.
-        first = status_and_items[0]
-        _status, tests_collected = first
-        tests_noun = "item" if tests_collected == 1 else "items"
-        return f"{total_workers} {workers_noun} [{tests_collected} {tests_noun}]"
-    if WorkerStatus.CollectionDone in statuses:
-        done = sum(1 for s, c in status_and_items if c > 0)
-        return f"collecting: {done}/{total_workers} {workers_noun}"
-    if WorkerStatus.ReadyForCollection in statuses:
-        ready = statuses.count(WorkerStatus.ReadyForCollection)
-        return f"ready: {ready}/{total_workers} {workers_noun}"
-    if WorkerStatus.Initialized in statuses:
-        initialized = statuses.count(WorkerStatus.Initialized)
-        return f"initialized: {initialized}/{total_workers} {workers_noun}"
-    if WorkerStatus.Created in statuses:
-        created = statuses.count(WorkerStatus.Created)
-        return f"created: {created}/{total_workers} {workers_noun}"
-
-    return ""
+    pass
